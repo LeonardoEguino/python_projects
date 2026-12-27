@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 from collections.abc import Generator
 from random import Random
 from pathlib import Path
+import argparse
 
 def get_timestamp(random: Random) -> Generator[datetime]:
     baseTime = datetime.now(timezone.utc)
@@ -44,16 +45,34 @@ def generate_lines(lines: int, corr_rate: float) -> Generator[str]:
 def generate_log_file(
         lines: int, 
         corr_rate: float,
-        file_path: str
+        file_path: Path
     ):
     
     if lines <= 0:
         return
 
-    with open(file_path, 'wt', encoding='utf-8') as f:
+    print(f'Generating {lines} in "{file_path.name}" with {corr_rate:.0%} error rate...')
+    with open(str(file_path), 'wt', encoding='utf-8') as f:
         for line in generate_lines(lines, corr_rate):
             f.write(line + '\n')
 
+def parse_args():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('-n', '--lines', type=int, default=10, help='Lines count')
+    parser.add_argument('-e', '--error-rate', type=float, default=0.0, help='Corrupted lines count')
+    parser.add_argument('-o', '--output', default='sample.log', help='Output file')
 
-FILE_PATH = Path.cwd() / 'sample.log'
-generate_log_file(10, 0.2, FILE_PATH)
+    return parser.parse_args()
+
+
+def main() -> None:
+    args = parse_args()
+    filePath = Path.cwd() / str(args.output)
+    generate_log_file(
+        lines=args.lines,
+        corr_rate=args.error_rate,
+        file_path=filePath
+    )
+
+if __name__ == '__main__':
+    main()
