@@ -11,7 +11,7 @@ def get_timestamp(random: Random) -> Generator[datetime]:
         yield timestamp.isoformat()
 
 
-def make_entry(random: Random) -> Generator[str]:
+def make_valid_entry(random: Random) -> Generator[str]:
     timeStampGen = get_timestamp(random)
 
     while True:
@@ -20,38 +20,40 @@ def make_entry(random: Random) -> Generator[str]:
         service = random.choice(['postgres', 'cache', 'web-page', 'api'])
         message = random.choice(["User logged in", "Timeout reached", "Query executed"])
 
-        yield f'{timestamp} | {level} | {service} | {message}\n'
+        yield f'{timestamp} | {level} | {service} | {message}'
 
-def make_corrupt_entry(random: Random) -> str:
-    return random.choice([' \n', 'CORRUPTED_DATA_01052026\n', '  \n'])
+def make_corr_entry(random: Random) -> str:
+    return random.choice(['', 'CORRUPTED_DATA_01052026', '  '])
+
+def are_corr_lines_left(corr_left: int, lines_left: float, random: Random) -> bool:
+    return corr_left > 0 and random.random() < (corr_left / lines_left)
+
+def generate_lines(lines: int, corr_rate: float) -> Generator[str]:
+    randomRate = Random()
+
+    entryGen = make_valid_entry(randomRate)
+    corr_remaining = int(lines * corr_rate)
+
+    for remaining in range(lines, 0, -1):
+        if are_corr_lines_left(corr_remaining, remaining, randomRate):
+            corr_remaining -= 1
+            yield make_corr_entry(randomRate)
+        else:
+            yield next(entryGen)
 
 def generate_log_file(
         lines: int, 
-        corruption_rate: float,
+        corr_rate: float,
         file_path: str
     ):
     
     if lines <= 0:
         return
 
-    with open(file_path, 'wt') as f:
-
-        randomVariation = Random(42)
-        randomRate = Random()
-
-        entryGen = make_entry(randomVariation)
-        
-        for i in range(lines):
-            line = next(entryGen)
-            
-            if randomRate.random() < corruption_rate:
-                line = make_corrupt_entry(randomVariation)
-
-            f.write(line)
-
+    with open(file_path, 'wt', encoding='utf-8') as f:
+        for line in generate_lines(lines, corr_rate):
+            f.write(line + '\n')
 
 
 FILE_PATH = Path.cwd() / 'sample.log'
 generate_log_file(10, 0.2, FILE_PATH)
-
-# How do I ensure the corruption percentage? (sometimes with given corruption_rate, the code generates 100% correct lines)
